@@ -30,6 +30,36 @@ Read it as a **ratio/speed trade-off**: the bandwidth-aware router is faster but
 | `unified4k_selfspec.c` | the original Unified-4K router + self-speculative prototype (external reference source) |
 | `reimpl/unified4k_bw_aware.c` | a reconstruction of the bandwidth-aware router (cost model only, decode-cost weights are estimates) |
 
+## Verified here (WSL Ubuntu, 2 cores, gcc 13.3)
+
+`unified4k_selfspec.c` builds with the command above and runs:
+
+```
+[Dense N(0,0.02)] Ratio=66.88% | Tiles(Top7=0, v7=0, v6=2048) | Dec=0.43 GB/s | memcmp=OK
+[Adam v (>=0)   ] Ratio=66.66% | Tiles(Top7=0, v7=0, v6=2048) | Dec=0.42 GB/s | memcmp=OK
+[ReLU (50% zero)] Ratio=43.23% | Tiles(Top7=0, v7=0, v6=2048) | Dec=0.45 GB/s | memcmp=OK
+```
+
+The ratios match the entropy-router column exactly and `memcmp=OK`. The
+throughput is much lower here (0.43 GB/s decode vs 3.29 GB/s reported); note
+also that on these inputs the router picks v6 for all 2048 tiles, so Top7/v7
+are never exercised by this run.
+
+`reimpl/unified4k_bw_aware.c` also builds and runs:
+
+```
+[Dense ] entropy 66.99% | bw-aware 73.13%
+[Adam v] entropy 66.87% | bw-aware 78.39%
+[ReLU  ] entropy 43.45% | bw-aware 73.99%
+[Mixed ] entropy 46.50% | bw-aware 72.99%
+```
+
+Dense and Adam match the reported bandwidth-aware rows (73.18%, 78.25%). ReLU
+does not: the reimplementation picks Top7 for every tile and gets 73.99% where
+the report says 43.23% (the same as the entropy router), and Mixed is 72.99% vs
+64.90%. That is the "guessed decode-cost weights" caveat made concrete: the
+reimplementation should not be read as reproducing the original router.
+
 ## Honest status
 
 - These are **reference sources from the Linux run**, not built or verified by
